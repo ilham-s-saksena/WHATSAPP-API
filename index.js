@@ -302,36 +302,54 @@ app.post('/v1/send-contact', checkIP, async (req, res) => {
   }
 })
 
+// JEKSOED => 120363233349826887@g.us
+// Jeksoed x Iboot => 120363402323191557@g.us
+// Testing => 6285867738032-1527264404@g.us
+
 app.post('/v1/group/send', checkIP, async (req, res) => {
-  if (!sock) return res.status(500).json({ error: 'WhatsApp belum terhubung' })
+  if (!sock || !sock.user)
+    return res.status(500).json({ error: 'WhatsApp belum terhubung' })
 
   const { number, message, imagelink } = req.body
-  const jid = number
+  const jid = number.endsWith('@g.us') ? number : `${number}@g.us`
 
   try {
-    if (imagelink) {
-      const response = await axios.get(imagelink, { responseType: 'arraybuffer', validateStatus: () => true })
-      
-      // Cek status HTTP
+    if (imagelink && imagelink.startsWith('http')) {
+      const response = await axios.get(imagelink, {
+        responseType: 'arraybuffer',
+        validateStatus: () => true
+      })
+
       if (response.status !== 200) {
-        await sock.sendMessage(jid, { text: message + "\nGambar tidak ter load" })
-        return res.status(400).json({ error: `Gagal mengunduh gambar (${response.status})`, url: imagelink })
+        await sock.sendMessage(jid, {
+          text: (message || '') + '\nGambar tidak ter-load'
+        })
+
+        return res.status(400).json({
+          error: `Gagal mengunduh gambar (${response.status})`
+        })
       }
-  
-      const buffer = Buffer.from(response.data, 'binary')
-  
-      // Kirim pesan gambar
-      await sock.sendMessage(jid, { image: buffer, caption: message || '' })
+
+      const buffer = Buffer.from(response.data)
+
+      await sock.sendMessage(jid, {
+        image: buffer,
+        caption: message || ''
+      })
     } else {
       await sock.sendMessage(jid, { text: message })
     }
-  
-    res.json({ status: '✅ Pesan dikirim', to: number })
+
+    res.json({ status: '✅ Pesan dikirim', to: jid })
   } catch (err) {
     console.error('❌ Error:', err)
-    res.status(500).json({ error: 'Gagal mengirim pesan', details: err.message })
+    res.status(500).json({
+      error: 'Gagal mengirim pesan',
+      details: err.message
+    })
   }
 })
+
 
 app.post('/v1/send-image', checkIP, async (req, res) => {
   if (!sock) return res.status(500).json({ error: 'WhatsApp belum terhubung' })
